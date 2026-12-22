@@ -1,0 +1,31 @@
+# Python environment
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Generated output files
+# Ignore official datasets and generated outputs
+data/official/
+outputs/*
+
+# Secrets
+.env
+
+# Editor files
+.vscode/
+.idea/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Local backup files
+app_backup.py
+app_before_controller.py
+test_simulation_backup.py
+
+# Temporary inspection scripts
+inspect_*.py
