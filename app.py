@@ -2,7 +2,6 @@
 import os
 import io
 
-import numpy as np
 import pandas as pd
 from flask import Flask, jsonify, request, render_template, Response
 
@@ -12,9 +11,9 @@ from modules.simulation_controller import SimulationController
 
 app = Flask(__name__)
 
-# ==================================================
-# DATA MODE AND INITIALIZATION
-# ==================================================
+# --------------------------------------------------
+# INITIALIZATION
+# --------------------------------------------------
 
 DATA_MODE = os.getenv("FIRELINE_DATA_MODE", "DEMO").upper()
 
@@ -23,19 +22,19 @@ controller = SimulationController(dataset)
 
 if DATA_MODE == "OFFICIAL":
     DATA_SOURCE = "OFFICIAL CAL01 DATA - CHECKPOINT 18"
-    WIND_UNIT = "m/s"
     DEFAULT_ROW = 31
     DEFAULT_COL = 31
+    WIND_SPEED_UNIT = "m/s"
 else:
     DATA_SOURCE = "SYNTHETIC DEMO DATA"
-    WIND_UNIT = "km/h"
     DEFAULT_ROW = 32
     DEFAULT_COL = 32
+    WIND_SPEED_UNIT = "m/s"
 
 
-# ==================================================
+# --------------------------------------------------
 # RISK CALCULATION
-# ==================================================
+# --------------------------------------------------
 
 def calculate_risk(cell):
 
@@ -55,47 +54,30 @@ def calculate_risk(cell):
         + 0.15 * max(0, min(1, slope / 45))
     )
 
-    risk_score = round(score * 100, 2)
-
     if score < 0.25:
         level = "LOW"
-    elif score < 0.45:
+    elif score < 0.50:
         level = "MODERATE"
-    elif score < 0.65:
+    elif score < 0.75:
         level = "HIGH"
     else:
         level = "EXTREME"
 
-    return risk_score, level
+    return score, level
 
 
-# ==================================================
-# JSON VALUE CLEANING
-# ==================================================
-
-def clean_value(value):
-
-    if pd.isna(value):
-        return None
-
-    if isinstance(value, np.generic):
-        return value.item()
-
-    return value
-
-
-# ==================================================
+# --------------------------------------------------
 # DASHBOARD
-# ==================================================
+# --------------------------------------------------
 
 @app.route("/")
 def dashboard():
     return render_template("index.html")
 
 
-# ==================================================
+# --------------------------------------------------
 # START SIMULATION
-# ==================================================
+# --------------------------------------------------
 
 @app.route("/api/start", methods=["POST"])
 def start_simulation():
@@ -106,107 +88,99 @@ def start_simulation():
     col = data.get("col", DEFAULT_COL)
 
     try:
-        row = int(row)
-        col = int(col)
-
-        if not (0 <= row < 64 and 0 <= col < 64):
-            return jsonify({
-                "error": "Coordinates must be between 0 and 63."
-            }), 400
-
-        result = controller.start(row, col)
+        result = controller.start(int(row), int(col))
         return jsonify(result)
 
     except Exception as error:
         return jsonify({"error": str(error)}), 400
 
 
-# ==================================================
-# NEXT SIMULATION STEP
-# ==================================================
+# --------------------------------------------------
+# NEXT STEP
+# --------------------------------------------------
 
 @app.route("/api/step", methods=["POST"])
 def next_step():
 
     try:
-        result = controller.step()
-        return jsonify(result)
+        return jsonify(controller.step())
 
     except Exception as error:
         return jsonify({"error": str(error)}), 400
 
 
-# ==================================================
-# RESET SIMULATION
-# ==================================================
+# --------------------------------------------------
+# RESET
+# --------------------------------------------------
 
 @app.route("/api/reset", methods=["POST"])
 def reset_simulation():
 
     try:
-        result = controller.reset()
-        return jsonify(result)
+        return jsonify(controller.reset())
 
     except Exception as error:
         return jsonify({"error": str(error)}), 400
 
 
-# ==================================================
+# --------------------------------------------------
 # STATISTICS
-# ==================================================
+# --------------------------------------------------
 
 @app.route("/api/statistics")
 def statistics():
     return jsonify(controller.get_statistics())
 
 
-# ==================================================
+# --------------------------------------------------
 # FIRE GRID
-# ==================================================
+# --------------------------------------------------
 
 @app.route("/api/grid")
 def fire_grid():
-
     return jsonify({
         "fire_grid": controller.get_grid()
     })
 
 
-# ==================================================
-# SIMULATION HISTORY
-# ==================================================
+# --------------------------------------------------
+# HISTORY
+# --------------------------------------------------
 
 @app.route("/api/history")
 def simulation_history():
     return jsonify(controller.get_history())
 
 
-# ==================================================
-# ENVIRONMENTAL INFORMATION
-# ==================================================
+# --------------------------------------------------
+# ENVIRONMENT
+# --------------------------------------------------
 
 @app.route("/api/environment")
 def environment():
 
-    averages = {
-        "temperature": round(float(dataset["temperature"].mean()), 2),
-        "humidity": round(float(dataset["humidity"].mean()), 2),
-        "wind_speed": round(float(dataset["wind_speed"].mean()), 2),
-        "vegetation_density": round(
-            float(dataset["vegetation_density"].mean()), 2
-        ),
-        "fuel_moisture": round(
-            float(dataset["fuel_moisture"].mean()), 2
-        ),
-        "slope": round(float(dataset["slope"].mean()), 2)
-    }
+    averages = {}
+
+    columns = [
+        "temperature",
+        "humidity",
+        "wind_speed",
+        "vegetation_density",
+        "fuel_moisture",
+        "slope"
+    ]
+
+    for column in columns:
+        averages[column] = round(
+            float(dataset[column].mean()), 2
+        )
 
     return jsonify({
         "data_mode": DATA_MODE,
         "data_source": DATA_SOURCE,
         "total_cells": len(dataset),
         "grid_size": "64 x 64",
-        "wind_speed_unit": WIND_UNIT,
+        "wind_speed_unit": WIND_SPEED_UNIT,
         "default_ignition": {
             "row": DEFAULT_ROW,
             "col": DEFAULT_COL
@@ -216,9 +190,9 @@ def environment():
     })
 
 
-# ==================================================
-# WILDFIRE RISK MAP
-# ==================================================
+# --------------------------------------------------
+# RISK MAP
+# --------------------------------------------------
 
 @app.route("/api/risk-map")
 def risk_map():
@@ -232,17 +206,16 @@ def risk_map():
         risk_values.append({
             "row": int(cell["row"]),
             "col": int(cell["col"]),
-            "risk": round(score / 100, 4),
-            "risk_score": score,
+            "risk": round(score, 4),
             "level": level
         })
 
     return jsonify(risk_values)
 
 
-# ==================================================
-# INDIVIDUAL GRID CELL INSPECTION
-# ==================================================
+# --------------------------------------------------
+# CELL INSPECTION
+# --------------------------------------------------
 
 @app.route("/api/cell/<int:row>/<int:col>")
 def cell_details(row, col):
@@ -262,37 +235,31 @@ def cell_details(row, col):
             "error": "Cell not found"
         }), 404
 
-    cell_data = cell.iloc[0].to_dict()
+    result = cell.iloc[0].to_dict()
 
-    risk_score, risk_level = calculate_risk(cell.iloc[0])
+    score, level = calculate_risk(cell.iloc[0])
 
-    current_grid = controller.get_grid()
-    is_burning = bool(current_grid[row][col])
+    result["risk_score"] = round(score * 100, 2)
+    result["risk_level"] = level
 
-    cell_data["risk_score"] = risk_score
-    cell_data["risk_level"] = risk_level
-    cell_data["burning"] = is_burning
+    grid = controller.get_grid()
+    result["burning"] = bool(grid[row][col] == 1)
 
-    cleaned_data = {
-        key: clean_value(value)
-        for key, value in cell_data.items()
-    }
-
-    return jsonify(cleaned_data)
+    return jsonify(result)
 
 
-# ==================================================
-# SIMULATION COMPARISON
-# ==================================================
+# --------------------------------------------------
+# COMPARISON
+# --------------------------------------------------
 
 @app.route("/api/compare")
 def compare():
     return jsonify(controller.get_comparison())
 
 
-# ==================================================
-# DOWNLOAD CSV REPORT
-# ==================================================
+# --------------------------------------------------
+# REPORT
+# --------------------------------------------------
 
 @app.route("/api/report")
 def download_report():
@@ -317,9 +284,9 @@ def download_report():
     )
 
 
-# ==================================================
-# RUN FLASK APPLICATION
-# ==================================================
+# --------------------------------------------------
+# RUN SERVER
+# --------------------------------------------------
 
 if __name__ == "__main__":
 
