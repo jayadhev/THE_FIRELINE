@@ -4,7 +4,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
     <title>THE FIRELINE | Wildfire Intelligence</title>
 
     <link rel="stylesheet"
@@ -12,8 +11,6 @@
 </head>
 
 <body>
-
-<!-- SIDEBAR -->
 
 <div class="sidebar">
 
@@ -35,19 +32,17 @@
     <div class="sidebar-bottom">
         <div class="status-dot"></div>
         SYSTEM ONLINE
-        <small>Prototype environment</small>
+        <small>Official CAL01 dataset</small>
     </div>
 
 </div>
-
-<!-- MAIN DASHBOARD -->
 
 <main>
 
     <header>
         <div>
             <h1>Wildfire Monitoring Center</h1>
-            <p>AI-based wildfire simulation and environmental monitoring</p>
+            <p>Wildfire simulation and environmental risk intelligence</p>
         </div>
 
         <div class="header-status">
@@ -56,26 +51,24 @@
         </div>
     </header>
 
-    <!-- STATISTICS -->
-
     <section class="stats">
 
         <div class="stat-card">
             <p>BURNING CELLS</p>
             <h2 id="burning">0</h2>
-            <small>Active simulated cells</small>
+            <small>Currently active simulated cells</small>
         </div>
 
         <div class="stat-card">
-            <p>BURNED AREA</p>
+            <p>ACTIVE FIRE AREA</p>
             <h2 id="burned">0.00%</h2>
-            <small>Percentage of grid</small>
+            <small>Percentage of total grid currently burning</small>
         </div>
 
         <div class="stat-card">
             <p>SIMULATION STEP</p>
             <h2 id="step">0</h2>
-            <small>10 minutes per step</small>
+            <small>10-minute model interval</small>
         </div>
 
         <div class="stat-card">
@@ -86,8 +79,6 @@
 
     </section>
 
-    <!-- FIRE SIMULATION -->
-
     <section class="content-grid">
 
         <div class="panel map-panel">
@@ -95,14 +86,14 @@
             <div class="panel-header">
                 <div>
                     <h3>Wildfire Spread Map</h3>
-                    <p>Real-time simulation visualization</p>
+                    <p>Official environmental grid and fire simulation</p>
                 </div>
 
                 <span class="live-tag">● LIVE</span>
             </div>
 
             <div class="legend">
-                <span><i class="safe"></i> Safe / Risk Classified</span>
+                <span><i class="safe"></i> Risk Classified</span>
                 <span><i class="fire"></i> Burning</span>
             </div>
 
@@ -115,28 +106,18 @@
 
         </div>
 
-        <!-- CONTROLS -->
-
         <div class="panel control-panel">
 
             <h3>Simulation Controls</h3>
             <p>Manage wildfire simulation</p>
 
             <label for="ignition-row">Ignition Row</label>
-
-            <input type="number"
-                   id="ignition-row"
-                   min="0"
-                   max="63"
-                   value="32">
+            <input type="number" id="ignition-row"
+                   min="0" max="63" value="31">
 
             <label for="ignition-col">Ignition Column</label>
-
-            <input type="number"
-                   id="ignition-col"
-                   min="0"
-                   max="63"
-                   value="32">
+            <input type="number" id="ignition-col"
+                   min="0" max="63" value="31">
 
             <button id="start-btn" class="start-btn">
                 ▶ START SIMULATION
@@ -168,8 +149,6 @@
 
     </section>
 
-    <!-- SIMULATION ACTIVITY -->
-
     <section class="panel bottom-panel">
 
         <div class="panel-header">
@@ -180,18 +159,17 @@
         </div>
 
         <div id="activity">
-            System initialized. Waiting for simulation.
+            Official dataset initialized. Waiting for simulation.
         </div>
 
         <p class="disclaimer">
-            DEMONSTRATION MODEL — Synthetic dataset and simplified
-            stochastic fire-spread rules. Not validated for real-world
-            emergency decisions.
+            MODEL LIMITATION — Uses the official CAL01 checkpoint 18
+            environmental snapshot and simplified stochastic fire-spread
+            rules. Risk classification is rule-based. This prototype
+            is not validated for real-world emergency decisions.
         </p>
 
     </section>
-
-    <!-- ENVIRONMENTAL MONITORING -->
 
     <section class="analytics-grid">
 
@@ -200,7 +178,7 @@
             <div class="panel-header">
                 <div>
                     <h3>Environmental Conditions</h3>
-                    <p>Average values from loaded dataset</p>
+                    <p>Average values from official CAL01 dataset</p>
                 </div>
             </div>
 
@@ -218,11 +196,11 @@
 
                 <div class="environment-item">
                     <span>💨 Wind Speed</span>
-                    <strong id="env-wind">-- km/h</strong>
+                    <strong id="env-wind">-- m/s</strong>
                 </div>
 
                 <div class="environment-item">
-                    <span>🌳 Vegetation</span>
+                    <span>🌳 Fuel Availability Proxy</span>
                     <strong id="env-vegetation">-- %</strong>
                 </div>
 
@@ -240,14 +218,12 @@
 
         </div>
 
-        <!-- FIRE SPREAD ANALYTICS -->
-
         <div class="panel">
 
             <div class="panel-header">
                 <div>
                     <h3>Fire Spread Analytics</h3>
-                    <p>Burning-cell progression per simulation step</p>
+                    <p>Active burning-cell progression per simulation step</p>
                 </div>
             </div>
 
@@ -257,8 +233,6 @@
 
     </section>
 
-    <!-- ADVANCED RISK ANALYSIS -->
-
     <section class="analytics-grid">
 
         <div class="panel">
@@ -266,7 +240,7 @@
             <div class="panel-header">
                 <div>
                     <h3>Environmental Risk Classification</h3>
-                    <p>Risk distribution across 4096 grid cells</p>
+                    <p>Rule-based risk distribution across 4,096 cells</p>
                 </div>
             </div>
 
@@ -296,8 +270,6 @@
 
         </div>
 
-        <!-- GRID INSPECTION -->
-
         <div class="panel">
 
             <div class="panel-header">
@@ -314,8 +286,6 @@
         </div>
 
     </section>
-
-    <!-- SIMULATION COMPARISON -->
 
     <section class="panel bottom-panel">
 
@@ -353,10 +323,7 @@
 
 </main>
 
-<!-- JAVASCRIPT -->
-
 <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 
 </body>
 </html>
-

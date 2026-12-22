@@ -16,9 +16,13 @@ let autoInterval = null;
 let running = false;
 let stepInProgress = false;
 let historyData = [];
-let windSpeedUnit = "km/h";
+let riskLevels = {};
+let windSpeedUnit = "m/s";
 
-// Create 4096 grid cells
+// --------------------------------------------------
+// CREATE 4096 GRID CELLS
+// --------------------------------------------------
+
 function createGrid() {
     gridElement.innerHTML = "";
 
@@ -40,36 +44,54 @@ function createGrid() {
     }
 }
 
-// Display fire grid
+// --------------------------------------------------
+// RENDER FIRE AND RISK GRID
+// --------------------------------------------------
+
 function renderGrid(fireGrid) {
+    if (!fireGrid || !gridElement.children.length) return;
+
     const cells = gridElement.children;
 
     for (let row = 0; row < 64; row++) {
         for (let col = 0; col < 64; col++) {
             const index = row * 64 + col;
+            const risk = riskLevels[`${row}-${col}`] || "MODERATE";
 
             cells[index].className =
-                fireGrid[row][col] === 1
-                    ? "cell burning"
-                    : "cell";
+                "cell risk-" + risk.toLowerCase();
+
+            if (fireGrid[row][col] === 1) {
+                cells[index].classList.add("burning");
+            }
         }
     }
 }
 
-// Update simulation statistics
+// --------------------------------------------------
+// UPDATE SIMULATION STATISTICS
+// --------------------------------------------------
+
 function updateStatistics(stats) {
-    burningElement.textContent = stats.burning_cells;
+    if (!stats) return;
+
+    burningElement.textContent =
+        stats.burning_cells ?? 0;
 
     burnedElement.textContent =
-        Number(stats.burned_percentage).toFixed(2) + "%";
+        Number(stats.burned_percentage ?? 0).toFixed(2) + "%";
 
-    stepElement.textContent = stats.time_step;
+    stepElement.textContent =
+        stats.time_step ?? 0;
 
     statusElement.textContent =
         stats.time_step > 0 ? "SIMULATING" : "READY";
 }
 
-// API request helper
+// --------------------------------------------------
+// API REQUEST HELPER
+// --------------------------------------------------
+
 async function apiRequest(endpoint, method = "GET", body = null) {
     const options = {
         method,
@@ -89,7 +111,10 @@ async function apiRequest(endpoint, method = "GET", body = null) {
 
         try {
             const errorData = await response.json();
-            if (errorData.error) message = errorData.error;
+
+            if (errorData.error) {
+                message = errorData.error;
+            }
         } catch (_) {}
 
         throw new Error(message);
@@ -98,13 +123,16 @@ async function apiRequest(endpoint, method = "GET", body = null) {
     return await response.json();
 }
 
-// Update environmental monitoring
+// --------------------------------------------------
+// ENVIRONMENTAL MONITORING
+// --------------------------------------------------
+
 async function loadEnvironment() {
     try {
         const data = await apiRequest("/api/environment");
-        const averages = data.averages;
+        const averages = data.averages || {};
 
-        windSpeedUnit = data.wind_speed_unit || "km/h";
+        windSpeedUnit = data.wind_speed_unit || "m/s";
 
         document.getElementById("env-temperature").textContent =
             Number(averages.temperature).toFixed(2) + " °C";
@@ -124,7 +152,6 @@ async function loadEnvironment() {
         document.getElementById("env-slope").textContent =
             Number(averages.slope).toFixed(2) + "°";
 
-        // Use the backend's recommended ignition coordinates.
         if (data.default_ignition) {
             document.getElementById("ignition-row").value =
                 data.default_ignition.row;
@@ -133,19 +160,23 @@ async function loadEnvironment() {
                 data.default_ignition.col;
         }
 
-        // Display the active dataset source if the HTML has this element.
         const sourceElement = document.getElementById("data-source");
 
         if (sourceElement) {
             sourceElement.textContent = data.data_source;
         }
 
+        console.log("Official environment loaded:", data.data_source);
+
     } catch (error) {
         console.error("Environment loading failed:", error);
     }
 }
 
-// Load and display risk analysis
+// --------------------------------------------------
+// RISK CLASSIFICATION
+// --------------------------------------------------
+
 async function loadRiskMap() {
     try {
         const data = await apiRequest("/api/risk-map");
@@ -157,9 +188,15 @@ async function loadRiskMap() {
             EXTREME: 0
         };
 
+        riskLevels = {};
+
         data.forEach(cell => {
-            if (Object.prototype.hasOwnProperty.call(counts, cell.level)) {
-                counts[cell.level]++;
+            const level = cell.level;
+
+            if (Object.prototype.hasOwnProperty.call(counts, level)) {
+                counts[level]++;
+
+                riskLevels[`${cell.row}-${cell.col}`] = level;
             }
         });
 
@@ -168,12 +205,17 @@ async function loadRiskMap() {
         document.getElementById("risk-high").textContent = counts.HIGH;
         document.getElementById("risk-extreme").textContent = counts.EXTREME;
 
+        console.log("Risk classification loaded:", counts);
+
     } catch (error) {
         console.error("Risk map loading failed:", error);
     }
 }
 
-// Inspect individual grid cell
+// --------------------------------------------------
+// GRID CELL INSPECTION
+// --------------------------------------------------
+
 async function inspectCell(row, col) {
     try {
         const cell = await apiRequest(`/api/cell/${row}/${col}`);
@@ -181,7 +223,7 @@ async function inspectCell(row, col) {
         const details = document.getElementById("cell-details");
 
         const display = value =>
-            value === null || value === undefined
+            value === null || value === undefined || value === ""
                 ? "Not available"
                 : Number.isFinite(Number(value))
                     ? Number(value).toFixed(2)
@@ -214,7 +256,7 @@ async function inspectCell(row, col) {
             </div>
 
             <div class="cell-info-row">
-                <strong>Vegetation / Fuel Proxy</strong>
+                <strong>Fuel Availability Proxy</strong>
                 <span>${display(cell.vegetation_density)} %</span>
             </div>
 
@@ -250,7 +292,10 @@ async function inspectCell(row, col) {
     }
 }
 
-// Draw simulation history chart
+// --------------------------------------------------
+// FIRE SPREAD ANALYTICS CHART
+// --------------------------------------------------
+
 function drawHistoryChart() {
     const canvas = document.getElementById("history-chart");
 
@@ -342,17 +387,24 @@ function drawHistoryChart() {
     });
 }
 
-// Load simulation history
+// --------------------------------------------------
+// LOAD SIMULATION HISTORY
+// --------------------------------------------------
+
 async function loadHistory() {
     try {
         historyData = await apiRequest("/api/history");
         drawHistoryChart();
+
     } catch (error) {
         console.error("History loading failed:", error);
     }
 }
 
-// Compare initial and current simulation
+// --------------------------------------------------
+// SIMULATION COMPARISON
+// --------------------------------------------------
+
 async function loadComparison() {
     try {
         const data = await apiRequest("/api/compare");
@@ -371,7 +423,10 @@ async function loadComparison() {
     }
 }
 
-// Refresh advanced dashboard features
+// --------------------------------------------------
+// REFRESH ADVANCED DASHBOARD
+// --------------------------------------------------
+
 async function refreshAdvancedDashboard() {
     await Promise.all([
         loadHistory(),
@@ -379,7 +434,10 @@ async function refreshAdvancedDashboard() {
     ]);
 }
 
-// Start simulation
+// --------------------------------------------------
+// START SIMULATION
+// --------------------------------------------------
+
 async function startSimulation() {
     stopAutoRun();
 
@@ -403,10 +461,11 @@ async function startSimulation() {
             { row, col }
         );
 
+        running = true;
+
         renderGrid(data.fire_grid);
         updateStatistics(data.statistics);
 
-        running = true;
         statusElement.textContent = "RUNNING";
 
         activityElement.textContent =
@@ -419,10 +478,14 @@ async function startSimulation() {
     }
 }
 
-// Execute one simulation step
+// --------------------------------------------------
+// EXECUTE ONE SIMULATION STEP
+// --------------------------------------------------
+
 async function nextStep() {
     if (!running) {
-        activityElement.textContent = "Start the simulation first.";
+        activityElement.textContent =
+            "Start the simulation first.";
         return;
     }
 
@@ -451,7 +514,10 @@ async function nextStep() {
     }
 }
 
-// Automatic simulation
+// --------------------------------------------------
+// AUTOMATIC SIMULATION
+// --------------------------------------------------
+
 function startAutoRun() {
     if (!running || autoInterval !== null) return;
 
@@ -463,7 +529,10 @@ function startAutoRun() {
     }, 1200);
 }
 
-// Pause automatic simulation
+// --------------------------------------------------
+// PAUSE AUTOMATIC SIMULATION
+// --------------------------------------------------
+
 function stopAutoRun() {
     if (autoInterval !== null) {
         clearInterval(autoInterval);
@@ -473,7 +542,10 @@ function stopAutoRun() {
     autoButton.textContent = "▶ RESUME AUTO RUN";
 }
 
-// Reset simulation
+// --------------------------------------------------
+// RESET SIMULATION
+// --------------------------------------------------
+
 async function resetSimulation() {
     stopAutoRun();
 
@@ -487,7 +559,9 @@ async function resetSimulation() {
         updateStatistics(data.statistics);
 
         statusElement.textContent = "READY";
-        activityElement.textContent = "Simulation reset successfully.";
+
+        activityElement.textContent =
+            "Simulation reset successfully.";
 
         await refreshAdvancedDashboard();
 
@@ -496,12 +570,18 @@ async function resetSimulation() {
     }
 }
 
-// Download CSV report
+// --------------------------------------------------
+// DOWNLOAD CSV REPORT
+// --------------------------------------------------
+
 function downloadReport() {
     window.location.href = "/api/report";
 }
 
-// Button events
+// --------------------------------------------------
+// BUTTON EVENTS
+// --------------------------------------------------
+
 startButton.addEventListener("click", startSimulation);
 stepButton.addEventListener("click", nextStep);
 
@@ -520,32 +600,42 @@ document.getElementById("report-btn").addEventListener(
     downloadReport
 );
 
-// Redraw chart when browser size changes
 window.addEventListener("resize", drawHistoryChart);
 
-// Initialize dashboard
+// --------------------------------------------------
+// INITIALIZE DASHBOARD
+// --------------------------------------------------
+
 async function initializeDashboard() {
     createGrid();
 
+    autoButton.textContent = "▶ RESUME AUTO RUN";
+
     try {
         const data = await apiRequest("/api/grid");
-        renderGrid(data.fire_grid);
 
         const stats = await apiRequest("/api/statistics");
-        updateStatistics(stats);
 
         await Promise.all([
             loadEnvironment(),
-            loadRiskMap(),
-            refreshAdvancedDashboard()
+            loadRiskMap()
         ]);
 
+        renderGrid(data.fire_grid);
+        updateStatistics(stats);
+
+        await refreshAdvancedDashboard();
+
         activityElement.textContent =
-            "Dashboard connected to Flask backend.";
+            "Dashboard connected to official data backend.";
+
+        console.log("THE FIRELINE dashboard initialized.");
 
     } catch (error) {
         activityElement.textContent =
             "Backend connection failed: " + error.message;
+
+        console.error("Dashboard initialization failed:", error);
     }
 }
 
