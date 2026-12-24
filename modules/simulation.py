@@ -6,11 +6,16 @@ Dataset-Integrated Wildfire Simulation Engine
 Features:
 1. 64x64 wildfire grid
 2. Dataset-based environmental parameters
-3. Temperature and humidity influence
-4. Wind speed and direction influence
-5. Vegetation and fuel moisture influence
-6. Fire spread simulation
-7. Simulation statistics
+3. Temperature, humidity and wind influence
+4. Vegetation, fuel moisture and slope influence
+5. Optional AI-assisted fire suppression
+6. Suppression memory to prevent reignition
+7. Separate burning, burned and suppressed statistics
+
+Fire states:
+0 = Unburned
+1 = Burning
+2 = Burned
 """
 
 import numpy as np
@@ -26,6 +31,12 @@ class WildfireSimulation:
         self.fire_grid = np.zeros(
             (grid_size, grid_size),
             dtype=int
+        )
+
+        # Separate mask: suppression is not the same as burning/burned.
+        self.suppressed_grid = np.zeros(
+            (grid_size, grid_size),
+            dtype=bool
         )
 
         self.time_step = 0
@@ -76,8 +87,14 @@ class WildfireSimulation:
                     f"Invalid grid coordinate: ({row}, {col})"
                 )
 
-            self.environment[(row, col)] = {
+            coordinate = (row, col)
 
+            if coordinate in self.environment:
+                raise ValueError(
+                    f"Duplicate grid coordinate: {coordinate}"
+                )
+
+            self.environment[coordinate] = {
                 "temperature": float(cell["temperature"]),
                 "humidity": float(cell["humidity"]),
                 "wind_speed": float(cell["wind_speed"]),
@@ -85,7 +102,6 @@ class WildfireSimulation:
                 "vegetation": float(cell["vegetation_density"]),
                 "fuel_moisture": float(cell["fuel_moisture"]),
                 "slope": float(cell["slope"])
-
             }
 
         expected_cells = self.grid_size ** 2
@@ -102,11 +118,20 @@ class WildfireSimulation:
 
     def ignite(self, row, col):
 
+        row = int(row)
+        col = int(col)
+
         if not (
             0 <= row < self.grid_size
             and 0 <= col < self.grid_size
         ):
             raise ValueError("Invalid ignition coordinates")
+
+        if self.suppressed_grid[row, col]:
+            return False
+
+        if self.fire_grid[row, col] == 2:
+            return False
 
         self.fire_grid[row, col] = 1
 
@@ -162,29 +187,21 @@ class WildfireSimulation:
             1
         )
 
-        # Base environmental probability
-
         probability = (
-
             0.20 * temperature_factor
             + 0.15 * humidity_factor
             + 0.15 * wind_speed_factor
             + 0.20 * vegetation_factor
             + 0.15 * moisture_factor
             + 0.15 * slope_factor
-
         )
 
-        # Wind direction influence
-        # Wind direction is interpreted as meteorological
-        # direction FROM which wind is blowing.
-
+        # Wind direction is meteorological direction FROM.
         if source_row is not None and source_col is not None:
 
             dr = row - source_row
             dc = col - source_col
 
-            # Convert movement direction to compass bearing
             movement_bearing = (
                 np.degrees(np.arctan2(dc, -dr)) + 360
             ) % 360
@@ -216,7 +233,53 @@ class WildfireSimulation:
     # RUN ONE SIMULATION STEP
     # -----------------------------------
 
-    def simulate_step(self):
+    def simulate_step(self, suppression_cells=None):
+        """
+        Run one fire-spread step.
+
+        suppression_cells:
+            Optional iterable of (row, col) coordinates assigned
+            by the AI firefighting coordinator.
+
+        Simplified suppression rule:
+            An assigned cell is extinguished only if it is burning.
+            Its separate suppression mask prevents future reignition.
+
+        This is a prototype containment rule, not a physical
+        water/retardant effectiveness model.
+        """
+
+        # Apply AI suppression before calculating fire spread.
+        suppressed_this_step = []
+
+        if suppression_cells is not None:
+
+            for cell in suppression_cells:
+
+                if len(cell) != 2:
+                    raise ValueError(
+                        "Each suppression target must be (row, col)"
+                    )
+
+                row, col = int(cell[0]), int(cell[1])
+
+                if not (
+                    0 <= row < self.grid_size
+                    and 0 <= col < self.grid_size
+                ):
+                    raise ValueError(
+                        f"Invalid suppression coordinate: {(row, col)}"
+                    )
+
+                # Only active burning cells can be extinguished.
+                if self.fire_grid[row, col] == 1:
+
+                    self.fire_grid[row, col] = 0
+                    self.suppressed_grid[row, col] = True
+
+                    suppressed_this_step.append((row, col))
+
+        self.last_suppressed_cells = suppressed_this_step
 
         new_grid = self.fire_grid.copy()
 
@@ -244,7 +307,11 @@ class WildfireSimulation:
                 ):
                     continue
 
-                if new_grid[row, col] == 1:
+                # Never reignite burned, burning or suppressed cells.
+                if new_grid[row, col] != 0:
+                    continue
+
+                if self.suppressed_grid[row, col]:
                     continue
 
                 probability = self.calculate_spread_probability(
@@ -257,7 +324,6 @@ class WildfireSimulation:
                 random_value = self.random_generator.random()
 
                 if random_value < probability:
-
                     new_grid[row, col] = 1
 
         self.fire_grid = new_grid
@@ -273,30 +339,32 @@ class WildfireSimulation:
     def get_statistics(self):
 
         burning_cells = int(
-            np.sum(self.fire_grid)
+            np.count_nonzero(self.fire_grid == 1)
+        )
+
+        burned_cells = int(
+            np.count_nonzero(self.fire_grid == 2)
+        )
+
+        suppressed_cells = int(
+            np.count_nonzero(self.suppressed_grid)
         )
 
         total_cells = self.grid_size ** 2
 
-        burned_percentage = (
-            burning_cells / total_cells
-        ) * 100
+        affected_cells = burning_cells + burned_cells
 
         return {
-
             "time_step": self.time_step,
-
             "burning_cells": burning_cells,
-
+            "burned_cells": burned_cells,
+            "suppressed_cells": suppressed_cells,
             "total_cells": total_cells,
-
             "burned_percentage": round(
-                burned_percentage,
+                affected_cells / total_cells * 100,
                 2
             ),
-
             "simulation_time_minutes": self.time_step * 10
-
         }
 
     # -----------------------------------
@@ -309,6 +377,13 @@ class WildfireSimulation:
             (self.grid_size, self.grid_size),
             dtype=int
         )
+
+        self.suppressed_grid = np.zeros(
+            (self.grid_size, self.grid_size),
+            dtype=bool
+        )
+
+        self.last_suppressed_cells = []
 
         self.time_step = 0
 

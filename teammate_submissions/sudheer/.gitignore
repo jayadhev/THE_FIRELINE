@@ -1,0 +1,16 @@
+
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Secrets
+.env
+*.key
+
+# Editor files
+.vscode/
+
+# Generated outputs
+outputs/
