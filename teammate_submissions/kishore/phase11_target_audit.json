@@ -1,0 +1,155 @@
+{
+  "labelled_scenarios_with_truth": [
+    "CAL01"
+  ],
+  "catalog_scenarios": [
+    "CAL01",
+    "BLIND01",
+    "BLIND02"
+  ],
+  "blind_labels_not_read": true,
+  "target_distributions": {
+    "18": {
+      "burning_now": 94,
+      "affected_now": 170,
+      "new_affected_3": 73,
+      "new_affected_6": 172
+    },
+    "30": {
+      "burning_now": 209,
+      "affected_now": 569,
+      "new_affected_3": 127,
+      "new_affected_6": 275
+    },
+    "42": {
+      "burning_now": 338,
+      "affected_now": 1211,
+      "new_affected_3": 229,
+      "new_affected_6": 415
+    },
+    "54": {
+      "burning_now": 404,
+      "affected_now": 2060,
+      "new_affected_3": 226,
+      "new_affected_6": 422
+    },
+    "66": {
+      "burning_now": 398,
+      "affected_now": 2920,
+      "new_affected_3": 242,
+      "new_affected_6": 409
+    }
+  },
+  "target_overlap": {
+    "burning_now/affected_now": 1443,
+    "burning_now/new_affected_3": 0,
+    "burning_now/new_affected_6": 0,
+    "affected_now/new_affected_3": 0,
+    "affected_now/new_affected_6": 0
+  },
+  "thermal_scenarios": [
+    "BLIND01",
+    "BLIND02",
+    "CAL01"
+  ],
+  "weather_scenarios": [
+    "BLIND01",
+    "BLIND02",
+    "CAL01"
+  ],
+  "thermal_valid_normalized": 55388,
+  "thermal_normalized_out_of_range_or_invalid": 5145,
+  "independent_labelled_scenarios_available": false,
+  "thermal_direction_by_checkpoint": {
+    "18": {
+      "burning_now": {
+        "0": 0.15390972727272725,
+        "1": 0.165166
+      },
+      "affected_now": {
+        "0": 0.15083233333333332,
+        "1": 0.22059
+      },
+      "new_affected_3": {
+        "0": 0.15455766666666668,
+        "1": 0.14429999999999998
+      },
+      "new_affected_6": {
+        "0": 0.15473325,
+        "1": 0.14540104999999998
+      }
+    },
+    "30": {
+      "burning_now": {
+        "0": 0.17291493333333333,
+        "1": 0.18919383333333334
+      },
+      "affected_now": {
+        "0": 0.16789516666666665,
+        "1": 0.2254805
+      },
+      "new_affected_3": {
+        "0": 0.1745,
+        "1": 0.15388849999999998
+      },
+      "new_affected_6": {
+        "0": 0.1739572857142857,
+        "1": 0.17037133333333332
+      }
+    },
+    "42": {
+      "burning_now": {
+        "0": 0.1918,
+        "1": 0.20380328571428571
+      },
+      "affected_now": {
+        "0": 0.1709969,
+        "1": 0.23778849999999999
+      },
+      "new_affected_3": {
+        "0": 0.1956,
+        "1": 0.16785
+      },
+      "new_affected_6": {
+        "0": 0.19640375000000002,
+        "1": 0.17114795
+      }
+    },
+    "54": {
+      "burning_now": {
+        "0": 0.2139585,
+        "1": 0.18976889285714285
+      },
+      "affected_now": {
+        "0": 0.17714413571428572,
+        "1": 0.24232749999999997
+      },
+      "new_affected_3": {
+        "0": 0.21158384615384615,
+        "1": 0.20234075
+      },
+      "new_affected_6": {
+        "0": 0.2121,
+        "1": 0.20358975
+      }
+    },
+    "66": {
+      "burning_now": {
+        "0": 0.23317417045454544,
+        "1": 0.19478471428571428
+      },
+      "affected_now": {
+        "0": 0.17239244444444446,
+        "1": 0.25476366666666667
+      },
+      "new_affected_3": {
+        "0": 0.2322525,
+        "1": 0.190525
+      },
+      "new_affected_6": {
+        "0": 0.2355715,
+        "1": 0.1792074285714286
+      }
+    }
+  }
+}

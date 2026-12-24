@@ -8,6 +8,38 @@
 
     <link rel="stylesheet"
           href="{{ url_for('static', filename='css/style.css') }}">
+
+    <style>
+        .nav-item {
+            cursor: pointer;
+            padding: 13px 16px;
+            margin: 5px 0;
+            border-radius: 8px;
+            transition: 0.2s;
+        }
+
+        .nav-item:hover,
+        .nav-item.active {
+            background: rgba(255, 85, 45, 0.16);
+            color: #ff6847;
+        }
+
+        .page-section {
+            display: none;
+        }
+
+        .page-section.active {
+            display: block;
+        }
+
+        .page-heading {
+            margin: 8px 0 20px;
+        }
+
+        .page-heading h2 {
+            margin-bottom: 6px;
+        }
+    </style>
 </head>
 
 <body>
@@ -24,10 +56,10 @@
 
     <div class="side-label">MONITORING</div>
 
-    <div class="nav-item active">◈ Overview</div>
-    <div class="nav-item">▦ Fire Simulation</div>
-    <div class="nav-item">⌖ Grid Monitoring</div>
-    <div class="nav-item">◷ Analytics</div>
+    <div class="nav-item active" data-page="overview">◈ Overview</div>
+    <div class="nav-item" data-page="simulation">▦ Fire Simulation</div>
+    <div class="nav-item" data-page="grid">⌖ Grid Monitoring</div>
+    <div class="nav-item" data-page="analytics">◷ Analytics</div>
 
     <div class="sidebar-bottom">
         <div class="status-dot"></div>
@@ -41,8 +73,8 @@
 
     <header>
         <div>
-            <h1>Wildfire Monitoring Center</h1>
-            <p>Wildfire simulation and environmental risk intelligence</p>
+            <h1 id="page-title">Wildfire Monitoring Center</h1>
+            <p id="page-subtitle">Wildfire simulation and environmental risk intelligence</p>
         </div>
 
         <div class="header-status">
@@ -51,44 +83,215 @@
         </div>
     </header>
 
-    <section class="stats">
+    <!-- OVERVIEW -->
 
-        <div class="stat-card">
-            <p>BURNING CELLS</p>
-            <h2 id="burning">0</h2>
-            <small>Currently active simulated cells</small>
-        </div>
+    <div class="page-section active" id="page-overview">
 
-        <div class="stat-card">
-            <p>ACTIVE FIRE AREA</p>
-            <h2 id="burned">0.00%</h2>
-            <small>Percentage of total grid currently burning</small>
-        </div>
+        <section class="stats">
 
-        <div class="stat-card">
-            <p>SIMULATION STEP</p>
-            <h2 id="step">0</h2>
-            <small>10-minute model interval</small>
-        </div>
+            <div class="stat-card">
+                <p>BURNING CELLS</p>
+                <h2 id="burning">0</h2>
+                <small>Currently active simulated cells</small>
+            </div>
 
-        <div class="stat-card">
-            <p>TOTAL GRID CELLS</p>
-            <h2>4,096</h2>
-            <small>64 × 64 simulation grid</small>
-        </div>
+            <div class="stat-card">
+                <p>ACTIVE FIRE AREA</p>
+                <h2 id="burned">0.00%</h2>
+                <small>Percentage of total grid currently burning</small>
+            </div>
 
-    </section>
+            <div class="stat-card">
+                <p>SIMULATION STEP</p>
+                <h2 id="step">0</h2>
+                <small>10-minute model interval</small>
+            </div>
 
-    <section class="content-grid">
+            <div class="stat-card">
+                <p>TOTAL GRID CELLS</p>
+                <h2>4,096</h2>
+                <small>64 × 64 simulation grid</small>
+            </div>
 
-        <div class="panel map-panel">
+        </section>
+
+        <section class="content-grid">
+
+            <div class="panel map-panel">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Wildfire Spread Map</h3>
+                        <p>Official environmental grid and fire simulation</p>
+                    </div>
+                    <span class="live-tag">● LIVE</span>
+                </div>
+
+                <div class="legend">
+                    <span><i class="safe"></i> Risk Classified</span>
+                    <span><i class="fire"></i> Burning</span>
+                </div>
+
+                <div id="fire-grid" class="fire-grid"></div>
+
+                <div class="map-footer">
+                    GRID: 64 × 64
+                    <span id="simulation-status">READY</span>
+                </div>
+
+            </div>
+
+            <div class="panel control-panel">
+
+                <h3>Simulation Controls</h3>
+                <p>Manage wildfire simulation</p>
+
+                <label for="ignition-row">Ignition Row</label>
+                <input type="number" id="ignition-row"
+                       min="0" max="63" value="31">
+
+                <label for="ignition-col">Ignition Column</label>
+                <input type="number" id="ignition-col"
+                       min="0" max="63" value="31">
+
+                <button id="start-btn" class="start-btn">
+                    ▶ START SIMULATION
+                </button>
+
+                <button id="step-btn" class="step-btn">
+                    ⏭ NEXT STEP
+                </button>
+
+                <button id="auto-btn" class="auto-btn">
+                    ⏸ PAUSE AUTO RUN
+                </button>
+
+                <button id="reset-btn" class="reset-btn">
+                    ↻ RESET SIMULATION
+                </button>
+
+                <div class="control-info">
+                    <span>Simulation interval</span>
+                    <strong>10 minutes</strong>
+                </div>
+
+                <div class="control-info">
+                    <span>Grid dimensions</span>
+                    <strong>64 × 64</strong>
+                </div>
+
+            </div>
+
+        </section>
+
+        <section class="panel bottom-panel">
 
             <div class="panel-header">
                 <div>
-                    <h3>Wildfire Spread Map</h3>
-                    <p>Official environmental grid and fire simulation</p>
+                    <h3>Simulation Activity</h3>
+                    <p>Latest simulation statistics</p>
+                </div>
+            </div>
+
+            <div id="activity">
+                Official dataset initialized. Waiting for simulation.
+            </div>
+
+            <p class="disclaimer">
+                MODEL LIMITATION — Uses the official CAL01 checkpoint 18
+                environmental snapshot and simplified stochastic fire-spread
+                rules. Risk classification is rule-based. This prototype
+                is not validated for real-world emergency decisions.
+            </p>
+
+        </section>
+
+    </div>
+
+    <!-- FIRE SIMULATION -->
+
+    <div class="page-section" id="page-simulation">
+
+        <div class="page-heading">
+            <h2>Fire Simulation Center</h2>
+            <p>Control ignition, wildfire propagation and simulation steps.</p>
+        </div>
+
+        <section class="content-grid">
+
+            <div class="panel map-panel">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Live Wildfire Simulation</h3>
+                        <p>64 × 64 official simulation grid</p>
+                    </div>
+                    <span class="live-tag">● LIVE</span>
                 </div>
 
+                <div class="legend">
+                    <span><i class="safe"></i> Risk Classified</span>
+                    <span><i class="fire"></i> Burning</span>
+                </div>
+
+                <div id="fire-grid-simulation" class="fire-grid"></div>
+
+            </div>
+
+            <div class="panel control-panel">
+
+                <h3>Simulation Controls</h3>
+                <p>Ignition and fire progression</p>
+
+                <label for="ignition-row-copy">Ignition Row</label>
+                <input type="number" id="ignition-row-copy"
+                       min="0" max="63" value="31">
+
+                <label for="ignition-col-copy">Ignition Column</label>
+                <input type="number" id="ignition-col-copy"
+                       min="0" max="63" value="31">
+
+                <p>Use the main Overview controls to start, advance, pause or reset the simulation.</p>
+
+                <div class="control-info">
+                    <span>Model timestep</span>
+                    <strong>10 minutes</strong>
+                </div>
+
+                <div class="control-info">
+                    <span>Grid size</span>
+                    <strong>4096 cells</strong>
+                </div>
+
+            </div>
+
+        </section>
+
+        <section class="panel bottom-panel">
+            <h3>Simulation Activity</h3>
+            <div id="activity-simulation">
+                Simulation activity is displayed in Overview.
+            </div>
+        </section>
+
+    </div>
+
+    <!-- GRID MONITORING -->
+
+    <div class="page-section" id="page-grid">
+
+        <div class="page-heading">
+            <h2>Grid Monitoring Center</h2>
+            <p>Environmental risk classification and individual cell inspection.</p>
+        </div>
+
+        <section class="panel map-panel">
+
+            <div class="panel-header">
+                <div>
+                    <h3>64 × 64 Environmental Grid</h3>
+                    <p>Select a cell to inspect its properties.</p>
+                </div>
                 <span class="live-tag">● LIVE</span>
             </div>
 
@@ -97,233 +300,248 @@
                 <span><i class="fire"></i> Burning</span>
             </div>
 
-            <div id="fire-grid" class="fire-grid"></div>
+            <div id="fire-grid-monitoring" class="fire-grid"></div>
 
-            <div class="map-footer">
-                GRID: 64 × 64
-                <span id="simulation-status">READY</span>
+        </section>
+
+        <section class="analytics-grid">
+
+            <div class="panel">
+
+                <h3>Risk Distribution</h3>
+
+                <div class="risk-summary">
+
+                    <div class="risk-item low">
+                        <span>LOW</span>
+                        <strong id="risk-low">0</strong>
+                    </div>
+
+                    <div class="risk-item moderate">
+                        <span>MODERATE</span>
+                        <strong id="risk-moderate">0</strong>
+                    </div>
+
+                    <div class="risk-item high">
+                        <span>HIGH</span>
+                        <strong id="risk-high">0</strong>
+                    </div>
+
+                    <div class="risk-item extreme">
+                        <span>EXTREME</span>
+                        <strong id="risk-extreme">0</strong>
+                    </div>
+
+                </div>
+
             </div>
 
-        </div>
+            <div class="panel">
 
-        <div class="panel control-panel">
+                <h3>Grid Cell Inspection</h3>
+                <p>Click a cell in the grid.</p>
 
-            <h3>Simulation Controls</h3>
-            <p>Manage wildfire simulation</p>
+                <div id="cell-details">
+                    Select a grid cell to inspect its environmental data.
+                </div>
 
-            <label for="ignition-row">Ignition Row</label>
-            <input type="number" id="ignition-row"
-                   min="0" max="63" value="31">
-
-            <label for="ignition-col">Ignition Column</label>
-            <input type="number" id="ignition-col"
-                   min="0" max="63" value="31">
-
-            <button id="start-btn" class="start-btn">
-                ▶ START SIMULATION
-            </button>
-
-            <button id="step-btn" class="step-btn">
-                ⏭ NEXT STEP
-            </button>
-
-            <button id="auto-btn" class="auto-btn">
-                ⏸ PAUSE AUTO RUN
-            </button>
-
-            <button id="reset-btn" class="reset-btn">
-                ↻ RESET SIMULATION
-            </button>
-
-            <div class="control-info">
-                <span>Simulation interval</span>
-                <strong>10 minutes</strong>
             </div>
 
-            <div class="control-info">
-                <span>Grid dimensions</span>
-                <strong>64 × 64</strong>
+        </section>
+
+    </div>
+
+    <!-- ANALYTICS -->
+
+    <div class="page-section" id="page-analytics">
+
+        <div class="page-heading">
+            <h2>Wildfire Analytics</h2>
+            <p>Environmental conditions, risk distribution and simulation performance.</p>
+        </div>
+
+        <section class="analytics-grid">
+
+            <div class="panel">
+
+                <div class="panel-header">
+                    <div>
+                        <h3>Environmental Conditions</h3>
+                        <p>Official CAL01 dataset averages</p>
+                    </div>
+                </div>
+
+                <div class="environment-list">
+
+                    <div class="environment-item">
+                        <span>🌡 Temperature</span>
+                        <strong id="env-temperature">-- °C</strong>
+                    </div>
+
+                    <div class="environment-item">
+                        <span>💧 Humidity</span>
+                        <strong id="env-humidity">-- %</strong>
+                    </div>
+
+                    <div class="environment-item">
+                        <span>💨 Wind Speed</span>
+                        <strong id="env-wind">-- m/s</strong>
+                    </div>
+
+                    <div class="environment-item">
+                        <span>🌳 Fuel Availability Proxy</span>
+                        <strong id="env-vegetation">-- %</strong>
+                    </div>
+
+                    <div class="environment-item">
+                        <span>🍂 Fuel Moisture</span>
+                        <strong id="env-moisture">-- %</strong>
+                    </div>
+
+                    <div class="environment-item">
+                        <span>⛰ Slope</span>
+                        <strong id="env-slope">-- °</strong>
+                    </div>
+
+                </div>
+
             </div>
 
-        </div>
+            <div class="panel">
 
-    </section>
+                <div class="panel-header">
+                    <div>
+                        <h3>Fire Spread Analytics</h3>
+                        <p>Burning-cell progression per simulation step</p>
+                    </div>
+                </div>
 
-    <section class="panel bottom-panel">
+                <canvas id="history-chart"></canvas>
 
-        <div class="panel-header">
-            <div>
-                <h3>Simulation Activity</h3>
-                <p>Latest simulation statistics</p>
             </div>
-        </div>
 
-        <div id="activity">
-            Official dataset initialized. Waiting for simulation.
-        </div>
+        </section>
 
-        <p class="disclaimer">
-            MODEL LIMITATION — Uses the official CAL01 checkpoint 18
-            environmental snapshot and simplified stochastic fire-spread
-            rules. Risk classification is rule-based. This prototype
-            is not validated for real-world emergency decisions.
-        </p>
-
-    </section>
-
-    <section class="analytics-grid">
-
-        <div class="panel">
+        <section class="panel bottom-panel">
 
             <div class="panel-header">
                 <div>
-                    <h3>Environmental Conditions</h3>
-                    <p>Average values from official CAL01 dataset</p>
+                    <h3>Simulation Comparison</h3>
+                    <p>Initial versus current wildfire activity</p>
                 </div>
             </div>
 
-            <div class="environment-list">
+            <div class="comparison-grid">
 
-                <div class="environment-item">
-                    <span>🌡 Temperature</span>
-                    <strong id="env-temperature">-- °C</strong>
-                </div>
-
-                <div class="environment-item">
-                    <span>💧 Humidity</span>
-                    <strong id="env-humidity">-- %</strong>
-                </div>
-
-                <div class="environment-item">
-                    <span>💨 Wind Speed</span>
-                    <strong id="env-wind">-- m/s</strong>
-                </div>
-
-                <div class="environment-item">
-                    <span>🌳 Fuel Availability Proxy</span>
-                    <strong id="env-vegetation">-- %</strong>
-                </div>
-
-                <div class="environment-item">
-                    <span>🍂 Fuel Moisture</span>
-                    <strong id="env-moisture">-- %</strong>
-                </div>
-
-                <div class="environment-item">
-                    <span>⛰ Slope</span>
-                    <strong id="env-slope">-- °</strong>
-                </div>
-
-            </div>
-
-        </div>
-
-        <div class="panel">
-
-            <div class="panel-header">
                 <div>
-                    <h3>Fire Spread Analytics</h3>
-                    <p>Active burning-cell progression per simulation step</p>
+                    <span>Initial Burning Cells</span>
+                    <strong id="compare-initial">0</strong>
                 </div>
-            </div>
 
-            <canvas id="history-chart"></canvas>
-
-        </div>
-
-    </section>
-
-    <section class="analytics-grid">
-
-        <div class="panel">
-
-            <div class="panel-header">
                 <div>
-                    <h3>Environmental Risk Classification</h3>
-                    <p>Rule-based risk distribution across 4,096 cells</p>
-                </div>
-            </div>
-
-            <div class="risk-summary">
-
-                <div class="risk-item low">
-                    <span>LOW</span>
-                    <strong id="risk-low">0</strong>
+                    <span>Current Burning Cells</span>
+                    <strong id="compare-current">0</strong>
                 </div>
 
-                <div class="risk-item moderate">
-                    <span>MODERATE</span>
-                    <strong id="risk-moderate">0</strong>
-                </div>
-
-                <div class="risk-item high">
-                    <span>HIGH</span>
-                    <strong id="risk-high">0</strong>
-                </div>
-
-                <div class="risk-item extreme">
-                    <span>EXTREME</span>
-                    <strong id="risk-extreme">0</strong>
-                </div>
-
-            </div>
-
-        </div>
-
-        <div class="panel">
-
-            <div class="panel-header">
                 <div>
-                    <h3>Grid Cell Inspection</h3>
-                    <p>Click any cell in the fire map</p>
+                    <span>Additional Burning Cells</span>
+                    <strong id="compare-additional">0</strong>
                 </div>
+
             </div>
 
-            <div id="cell-details">
-                Select a grid cell to inspect its environmental data.
-            </div>
+            <button id="report-btn" class="start-btn">
+                ↓ DOWNLOAD SIMULATION REPORT
+            </button>
 
-        </div>
+        </section>
 
-    </section>
-
-    <section class="panel bottom-panel">
-
-        <div class="panel-header">
-            <div>
-                <h3>Simulation Comparison</h3>
-                <p>Initial versus current wildfire activity</p>
-            </div>
-        </div>
-
-        <div class="comparison-grid">
-
-            <div>
-                <span>Initial Burning Cells</span>
-                <strong id="compare-initial">0</strong>
-            </div>
-
-            <div>
-                <span>Current Burning Cells</span>
-                <strong id="compare-current">0</strong>
-            </div>
-
-            <div>
-                <span>Additional Burning Cells</span>
-                <strong id="compare-additional">0</strong>
-            </div>
-
-        </div>
-
-        <button id="report-btn" class="start-btn">
-            ↓ DOWNLOAD SIMULATION REPORT
-        </button>
-
-    </section>
+    </div>
 
 </main>
 
 <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+
+    const navItems = document.querySelectorAll(".nav-item");
+
+    const pages = {
+        overview: {
+            title: "Wildfire Monitoring Center",
+            subtitle: "Wildfire simulation and environmental risk intelligence"
+        },
+        simulation: {
+            title: "Fire Simulation Center",
+            subtitle: "Wildfire ignition and propagation monitoring"
+        },
+        grid: {
+            title: "Grid Monitoring Center",
+            subtitle: "Environmental grid and risk classification"
+        },
+        analytics: {
+            title: "Wildfire Analytics",
+            subtitle: "Environmental intelligence and simulation performance"
+        }
+    };
+
+    function showPage(pageName) {
+
+        document.querySelectorAll(".page-section").forEach(section => {
+            section.classList.remove("active");
+        });
+
+        const selectedPage =
+            document.getElementById("page-" + pageName);
+
+        if (!selectedPage || !pages[pageName]) return;
+
+        selectedPage.classList.add("active");
+
+        navItems.forEach(item => {
+            item.classList.toggle(
+                "active",
+                item.dataset.page === pageName
+            );
+        });
+
+        document.getElementById("page-title").textContent =
+            pages[pageName].title;
+
+        document.getElementById("page-subtitle").textContent =
+            pages[pageName].subtitle;
+
+        if (pageName === "analytics") {
+            window.dispatchEvent(new Event("resize"));
+        }
+    }
+
+    navItems.forEach(item => {
+
+        item.addEventListener("click", function () {
+            showPage(this.dataset.page);
+        });
+
+    });
+
+    const rowCopy = document.getElementById("ignition-row-copy");
+    const colCopy = document.getElementById("ignition-col-copy");
+
+    if (rowCopy) {
+        rowCopy.addEventListener("input", function () {
+            document.getElementById("ignition-row").value = this.value;
+        });
+    }
+
+    if (colCopy) {
+        colCopy.addEventListener("input", function () {
+            document.getElementById("ignition-col").value = this.value;
+        });
+    }
+
+});
+</script>
 
 </body>
 </html>

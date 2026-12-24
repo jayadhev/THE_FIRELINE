@@ -1,0 +1,20 @@
+# Python cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Secrets
+.env
+.env.*
+
+# Editor files
+.vscode/
+.idea/
+# Project dataset - keep local
+FIRELINE_dataset_bundle (3)/
+phase10_advanced.joblib
