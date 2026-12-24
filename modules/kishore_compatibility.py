@@ -4,7 +4,6 @@
 import numpy as np
 
 from modules.official_simulation_adapter import (
-    build_environment,
     calculate_slope,
     CELL_SIZE_METERS,
     GRID_SIZE,
@@ -13,10 +12,11 @@ from modules.official_simulation_adapter import (
 from modules.kishore.ai_model import predict_risk
 
 
-def build_kishore_risk_map(scenario_id="CAL01", cutoff_step=18):
-    """Generate Kishore's 64x64 risk map from official data."""
+def build_kishore_risk_map(dataframe):
+    """Generate Kishore's 64x64 risk map from an existing official dataset."""
 
-    dataframe, _ = build_environment(scenario_id, cutoff_step)
+    # Work on a copy to protect the controller's original dataset.
+    dataframe = dataframe.copy()
 
     required = [
         "cell_id",
@@ -41,7 +41,9 @@ def build_kishore_risk_map(scenario_id="CAL01", cutoff_step=18):
         )
 
     if len(dataframe) != GRID_SIZE * GRID_SIZE:
-        raise ValueError("Official dataset does not contain 4096 cells.")
+        raise ValueError(
+            "Official dataset does not contain 4096 cells."
+        )
 
     if dataframe["cell_id"].duplicated().any():
         raise ValueError("Duplicate official cell IDs detected.")
@@ -58,6 +60,9 @@ def build_kishore_risk_map(scenario_id="CAL01", cutoff_step=18):
         columns="col",
         values="elevation",
     ).to_numpy(dtype=float)
+
+    if elevation_grid.shape != (GRID_SIZE, GRID_SIZE):
+        raise ValueError("Invalid elevation grid dimensions.")
 
     if not np.isfinite(elevation_grid).all():
         raise ValueError("Invalid official elevation values.")
@@ -94,9 +99,13 @@ def build_kishore_risk_map(scenario_id="CAL01", cutoff_step=18):
         )
 
     if not np.isfinite(risk_map).all():
-        raise ValueError("Kishore risk map contains non-finite values.")
+        raise ValueError(
+            "Kishore risk map contains non-finite values."
+        )
 
     if np.any((risk_map < 0) | (risk_map > 1)):
-        raise ValueError("Kishore risk values are outside [0, 1].")
+        raise ValueError(
+            "Kishore risk values are outside [0, 1]."
+        )
 
     return risk_map

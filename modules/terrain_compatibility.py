@@ -1,25 +1,27 @@
 
-"""Compatibility adapter: official terrain to Sudheer terrain format."""
+"""Compatibility adapters for official data and Sudheer's modules."""
 
 import numpy as np
 
 from modules.official_simulation_adapter import (
-    build_environment,
     calculate_slope,
     GRID_SIZE,
     CELL_SIZE_METERS,
 )
-from modules.sudheer.fire_physics import validate_terrain
+
+from modules.sudheer.fire_physics import (
+    validate_terrain,
+    validate_weather,
+)
 
 
-def build_sudheer_terrain(scenario_id="CAL01", cutoff_step=18):
-    """Build and validate Sudheer-format terrain from official data."""
-
-    dataframe, _ = build_environment(scenario_id, cutoff_step)
+def build_sudheer_terrain(dataframe):
+    """Build and validate Sudheer-format terrain from an existing dataset."""
 
     required = {
         "row", "col", "elevation", "fuel_density", "land_cover"
     }
+
     missing = required.difference(dataframe.columns)
 
     if missing:
@@ -27,11 +29,16 @@ def build_sudheer_terrain(scenario_id="CAL01", cutoff_step=18):
             f"Official terrain is missing columns: {sorted(missing)}"
         )
 
+    if len(dataframe) != GRID_SIZE * GRID_SIZE:
+        raise ValueError("Expected exactly 4096 terrain cells.")
+
+    if dataframe.duplicated(subset=["row", "col"]).any():
+        raise ValueError("Duplicate terrain coordinates found.")
+
     elevation = np.full((GRID_SIZE, GRID_SIZE), np.nan)
     fuel = np.full((GRID_SIZE, GRID_SIZE), np.nan)
     vegetation = np.full((GRID_SIZE, GRID_SIZE), np.nan)
 
-    # Explicit land-cover proxy mapping, not measured vegetation.
     vegetation_mapping = {
         "forest": 1.0,
         "shrub": 0.75,
@@ -40,22 +47,28 @@ def build_sudheer_terrain(scenario_id="CAL01", cutoff_step=18):
     }
 
     for _, cell in dataframe.iterrows():
+
         row = int(cell["row"])
         col = int(cell["col"])
 
         if not (0 <= row < GRID_SIZE and 0 <= col < GRID_SIZE):
-            raise ValueError("Official terrain contains invalid coordinates.")
+            raise ValueError("Invalid terrain coordinates.")
 
         cover = str(cell["land_cover"]).strip().lower()
 
         if cover not in vegetation_mapping:
-            raise ValueError(f"Unknown land-cover category: {cover}")
+            raise ValueError(
+                f"Unknown land-cover category: {cover}"
+            )
 
         elevation[row, col] = float(cell["elevation"])
         fuel[row, col] = float(cell["fuel_density"])
         vegetation[row, col] = vegetation_mapping[cover]
 
-    slope = calculate_slope(elevation, CELL_SIZE_METERS)
+    slope = calculate_slope(
+        elevation,
+        CELL_SIZE_METERS
+    )
 
     terrain = {
         "elevation_m": elevation,
@@ -71,13 +84,9 @@ def build_sudheer_terrain(scenario_id="CAL01", cutoff_step=18):
 
     return terrain
 
-from modules.sudheer.fire_physics import validate_weather
 
-
-def build_sudheer_weather_summary(scenario_id="CAL01", cutoff_step=18):
-    """Create a scalar official-weather summary for Sudheer validation."""
-
-    dataframe, _ = build_environment(scenario_id, cutoff_step)
+def build_sudheer_weather_summary(dataframe):
+    """Build and validate weather summary from an existing dataset."""
 
     columns = [
         "temp_c",
@@ -85,6 +94,13 @@ def build_sudheer_weather_summary(scenario_id="CAL01", cutoff_step=18):
         "wind_speed",
         "wind_from_deg",
     ]
+
+    missing = set(columns).difference(dataframe.columns)
+
+    if missing:
+        raise ValueError(
+            f"Official weather is missing columns: {sorted(missing)}"
+        )
 
     if dataframe[columns].isna().any().any():
         raise ValueError("Official weather contains missing values.")

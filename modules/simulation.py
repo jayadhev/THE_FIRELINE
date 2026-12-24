@@ -11,17 +11,24 @@ Features:
 5. Optional AI-assisted fire suppression
 6. Suppression memory to prevent reignition
 7. Separate burning, burned and suppressed statistics
+8. Configurable burning duration
 
 Fire states:
 0 = Unburned
 1 = Burning
 2 = Burned
+
+NOTE:
+Burn duration is a prototype assumption, not an
+officially calibrated physical parameter.
 """
 
 import numpy as np
 
 
 class WildfireSimulation:
+
+    DEFAULT_BURN_DURATION_STEPS = 6
 
     def __init__(self, dataframe, grid_size=64):
 
@@ -33,11 +40,22 @@ class WildfireSimulation:
             dtype=int
         )
 
-        # Separate mask: suppression is not the same as burning/burned.
+        # Tracks how long each cell has been burning.
+        self.burn_age_grid = np.zeros(
+            (grid_size, grid_size),
+            dtype=int
+        )
+
+        # Prototype assumption: 6 steps = 60 simulated minutes.
+        self.burn_duration_steps = self.DEFAULT_BURN_DURATION_STEPS
+
+        # Suppression is separate from burning and burned states.
         self.suppressed_grid = np.zeros(
             (grid_size, grid_size),
             dtype=bool
         )
+
+        self.last_suppressed_cells = []
 
         self.time_step = 0
         self.random_generator = np.random.default_rng(42)
@@ -132,6 +150,10 @@ class WildfireSimulation:
 
         if self.fire_grid[row, col] == 2:
             return False
+
+        # Start the burn-age counter only for a newly burning cell.
+        if self.fire_grid[row, col] == 0:
+            self.burn_age_grid[row, col] = 0
 
         self.fire_grid[row, col] = 1
 
@@ -237,19 +259,20 @@ class WildfireSimulation:
         """
         Run one fire-spread step.
 
-        suppression_cells:
-            Optional iterable of (row, col) coordinates assigned
-            by the AI firefighting coordinator.
+        Suppression:
+            Extinguishes assigned burning cells using a
+            simplified prototype containment rule.
 
-        Simplified suppression rule:
-            An assigned cell is extinguished only if it is burning.
-            Its separate suppression mask prevents future reignition.
-
-        This is a prototype containment rule, not a physical
-        water/retardant effectiveness model.
+        Burn duration:
+            Existing burning cells age by one step.
+            Cells reaching burn_duration_steps become burned.
+            Newly ignited cells start at age zero.
         """
 
-        # Apply AI suppression before calculating fire spread.
+        # -----------------------------------
+        # 1. APPLY AI SUPPRESSION
+        # -----------------------------------
+
         suppressed_this_step = []
 
         if suppression_cells is not None:
@@ -271,17 +294,34 @@ class WildfireSimulation:
                         f"Invalid suppression coordinate: {(row, col)}"
                     )
 
-                # Only active burning cells can be extinguished.
                 if self.fire_grid[row, col] == 1:
 
                     self.fire_grid[row, col] = 0
+                    self.burn_age_grid[row, col] = 0
                     self.suppressed_grid[row, col] = True
 
                     suppressed_this_step.append((row, col))
 
         self.last_suppressed_cells = suppressed_this_step
 
-        new_grid = self.fire_grid.copy()
+        # Snapshot after suppression.
+        previous_grid = self.fire_grid.copy()
+
+        # -----------------------------------
+        # 2. UPDATE BURNING AGE
+        # -----------------------------------
+
+        new_age_grid = self.burn_age_grid.copy()
+
+        existing_burning = previous_grid == 1
+
+        new_age_grid[existing_burning] += 1
+
+        # -----------------------------------
+        # 3. CALCULATE FIRE SPREAD
+        # -----------------------------------
+
+        new_grid = previous_grid.copy()
 
         directions = [
             (-1, 0),
@@ -291,7 +331,7 @@ class WildfireSimulation:
         ]
 
         burning_positions = np.argwhere(
-            self.fire_grid == 1
+            existing_burning
         )
 
         for source_row, source_col in burning_positions:
@@ -307,10 +347,11 @@ class WildfireSimulation:
                 ):
                     continue
 
-                # Never reignite burned, burning or suppressed cells.
+                # Do not ignite burning or burned cells.
                 if new_grid[row, col] != 0:
                     continue
 
+                # Suppressed cells cannot reignite.
                 if self.suppressed_grid[row, col]:
                     continue
 
@@ -326,7 +367,37 @@ class WildfireSimulation:
                 if random_value < probability:
                     new_grid[row, col] = 1
 
+        # -----------------------------------
+        # 4. INITIALIZE NEWLY IGNITED CELLS
+        # -----------------------------------
+
+        newly_ignited = (
+            (new_grid == 1)
+            & (previous_grid == 0)
+        )
+
+        new_age_grid[newly_ignited] = 0
+
+        # -----------------------------------
+        # 5. TRANSITION BURNING TO BURNED
+        # -----------------------------------
+
+        expired_cells = (
+            (new_grid == 1)
+            & (new_age_grid >= self.burn_duration_steps)
+        )
+
+        new_grid[expired_cells] = 2
+
+        # Preserve age for burned cells for inspection.
+        # Their state prevents further spread or reignition.
+
+        # -----------------------------------
+        # 6. SAVE UPDATED STATE
+        # -----------------------------------
+
         self.fire_grid = new_grid
+        self.burn_age_grid = new_age_grid
 
         self.time_step += 1
 
@@ -378,6 +449,11 @@ class WildfireSimulation:
             dtype=int
         )
 
+        self.burn_age_grid = np.zeros(
+            (self.grid_size, self.grid_size),
+            dtype=int
+        )
+
         self.suppressed_grid = np.zeros(
             (self.grid_size, self.grid_size),
             dtype=bool
@@ -425,7 +501,7 @@ if __name__ == "__main__":
 
     print("\nRunning simulation...\n")
 
-    for step in range(5):
+    for step in range(10):
 
         simulation.simulate_step()
 

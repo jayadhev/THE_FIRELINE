@@ -2,11 +2,21 @@
 """
 THE FIRELINE - AI Integrated Simulation Controller
 
-DEMO mode: AI disabled.
-OFFICIAL mode: AI-assisted suppression with gradual agent movement.
+DEMO mode:
+    AI disabled.
+    Uses the existing simulation engine.
+
+OFFICIAL mode:
+    Kishore AI-assisted suppression.
+    Sudheer official terrain and weather validation.
+    Gradual firefighting agent movement.
 
 Agents travel using their official speed and suppress only after arrival.
 Assigned targets are reserved to prevent duplicate agent assignments.
+
+IMPORTANT:
+Sudheer's terrain and weather adapters are used for data validation.
+The existing WildfireSimulation remains responsible for fire propagation.
 """
 
 import copy
@@ -27,6 +37,11 @@ from modules.kishore_compatibility import (
     build_kishore_risk_map,
 )
 
+from modules.terrain_compatibility import (
+    build_sudheer_terrain,
+    build_sudheer_weather_summary,
+)
+
 
 CELL_SIZE_M = 100
 STEP_MINUTES = 10
@@ -41,16 +56,54 @@ class SimulationController:
         scenario_id="CAL01",
         cutoff_step=18
     ):
+
         self.dataset = dataset.copy()
+
+        self.ai_enabled = bool(ai_enabled)
+        self.scenario_id = scenario_id
+        self.cutoff_step = cutoff_step
+
+        # -----------------------------------
+        # MAIN FIRE SIMULATION ENGINE
+        # -----------------------------------
 
         self.simulation = WildfireSimulation(
             dataframe=self.dataset,
             grid_size=GRID_SIZE
         )
 
-        self.ai_enabled = bool(ai_enabled)
-        self.scenario_id = scenario_id
-        self.cutoff_step = cutoff_step
+        # -----------------------------------
+        # SUDHEER OFFICIAL TERRAIN INTEGRATION
+        # -----------------------------------
+
+        self.sudheer_terrain = None
+        self.sudheer_weather = None
+
+        if self.ai_enabled:
+
+            # Reuse the already-loaded official dataset.
+            # No additional environment reconstruction.
+
+            self.sudheer_terrain = build_sudheer_terrain(
+                self.dataset
+            )
+
+            self.sudheer_weather = build_sudheer_weather_summary(
+                self.dataset
+            )
+
+            if self.sudheer_terrain["grid_shape"] != (
+                GRID_SIZE,
+                GRID_SIZE
+            ):
+                raise ValueError(
+                    "Sudheer terrain grid dimensions do not match "
+                    "the simulation grid."
+                )
+
+        # -----------------------------------
+        # SIMULATION HISTORY
+        # -----------------------------------
 
         self.history = []
         self.initial_statistics = {}
@@ -62,10 +115,15 @@ class SimulationController:
             "status": "not_started"
         }
 
+        # -----------------------------------
+        # FIREFIGHTING AGENTS
+        # -----------------------------------
+
         self.agents = []
         self.initial_agents = []
 
         if self.ai_enabled:
+
             project_root = Path(__file__).resolve().parent.parent
 
             resources_path = (
@@ -100,16 +158,21 @@ class SimulationController:
     def _get_ai_risk_map(self):
 
         if self.ai_risk_map is None:
+
+            # Reuse the existing official dataset.
+            # Kishore no longer rebuilds thermal/weather fusion.
+
             self.ai_risk_map = build_kishore_risk_map(
-                scenario_id=self.scenario_id,
-                cutoff_step=self.cutoff_step
+                self.dataset
             )
 
             if self.ai_risk_map.shape != (
                 GRID_SIZE,
                 GRID_SIZE
             ):
-                raise ValueError("Invalid AI risk-map dimensions.")
+                raise ValueError(
+                    "Invalid AI risk-map dimensions."
+                )
 
         return self.ai_risk_map
 
@@ -120,14 +183,17 @@ class SimulationController:
     def _decrement_cooldowns(self):
 
         for agent in self.agents:
+
             remaining = int(
                 agent.get("cooldown_remaining", 0)
             )
 
             if remaining > 0:
+
                 agent["cooldown_remaining"] = remaining - 1
 
                 if agent["cooldown_remaining"] == 0:
+
                     if agent.get("target") is None:
                         agent["status"] = "idle"
 
@@ -158,9 +224,11 @@ class SimulationController:
         available_fire_grid = fire_grid.copy()
 
         for existing_agent in self.agents:
+
             existing_target = existing_agent.get("target")
 
             if existing_target is not None:
+
                 r, c = map(int, existing_target)
                 available_fire_grid[r, c] = 0
 
@@ -174,6 +242,7 @@ class SimulationController:
         assigned = []
 
         for item in suppression["allocations"]:
+
             agent_id = item["agent_id"]
 
             agent = next(
@@ -225,7 +294,10 @@ class SimulationController:
                 "status": "traveling",
                 "capacity": int(item.get("capacity", 1)),
                 "cooldown_minutes": int(
-                    item.get("minutes", agent.get("cooldown", 30))
+                    item.get(
+                        "minutes",
+                        agent.get("cooldown", 30)
+                    )
                 )
             })
 
@@ -269,9 +341,12 @@ class SimulationController:
 
             distance_m = distance_cells * CELL_SIZE_M
 
-            speed = float(agent.get("speed_m_per_min", 0))
+            speed = float(
+                agent.get("speed_m_per_min", 0)
+            )
 
             if speed <= 0:
+
                 agent["status"] = "unavailable"
                 continue
 
@@ -312,6 +387,7 @@ class SimulationController:
                     agent["status"] = "cooldown"
 
                 else:
+
                     agent["target"] = None
                     agent["status"] = "idle"
 
@@ -355,6 +431,7 @@ class SimulationController:
     def _prepare_ai_suppression(self):
 
         if not self.ai_enabled:
+
             return [], {
                 "enabled": False,
                 "status": "disabled",
